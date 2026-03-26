@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StyleMirror - AR Virtual Trial | Clothing Store</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fa-solid fa-vr-cardboard"></i>
+            <span>StyleMirror</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="#home" class="active">Home</a></li>
+            <li><a href="#collections">Collections</a></li>
+            <li><a href="#try-on">Virtual Try-On</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#contact">Contact</a></li>
+        </ul>
+        <div class="mobile-menu-btn">
+            <i class="fa-solid fa-bars"></i>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero">
+        <div class="hero-content">
+            <div class="badge">Next Generation Shopping</div>
+            <h1>Try Clothes Virtually with <span class="gradient-text">Augmented Reality</span></h1>
+            <p>Upload your photo or use your camera to see how clothes look on you before buying. Experience fashion like never before.</p>
+            <div class="hero-buttons">
+                <button class="btn btn-primary"><i class="fa-solid fa-camera"></i> Start Virtual Trial</button>
+                <button class="btn btn-secondary">Browse Clothes</button>
+            </div>
+            <div class="hero-stats">
+                <div class="stat">
+                    <h3>10K+</h3>
+                    <p>Virtual Try-ons</p>
+                </div>
+                <div class="stat">
+                    <h3>500+</h3>
+                    <p>Premium Items</p>
+                </div>
+                <div class="stat">
+                    <h3>98%</h3>
+                    <p>Happy Customers</p>
+                </div>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="glass-container pattern-bg">
+                <div class="scanner-line"></div>
+                <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Fashion Model" class="hero-model" />
+                <div class="ar-elements">
+                    <div class="ar-point p1"></div>
+                    <div class="ar-point p2"></div>
+                    <div class="ar-point p3"></div>
+                </div>
+                <div class="floating-card c1">
+                    <img src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80" alt="dress thumbnail">
+                    <div>
+                        <p class="fc-title">Summer Dress</p>
+                        <p class="fc-match">99% Match</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Clothing Display Section -->
+    <section id="collections" class="clothing-display">
+        <div class="section-header">
+            <h2>Explore The Collection</h2>
+            <p>Discover our latest arrivals and try them on instantly.</p>
+        </div>
+        
+        <div class="filters">
+            <button class="filter-btn active">All</button>
+            <button class="filter-btn">Dresses</button>
+            <button class="filter-btn">Shirts</button>
+            <button class="filter-btn">Jackets</button>
+            <button class="filter-btn">Traditional Wear</button>
+        </div>
+
+        <div class="clothing-grid">
+            <!-- Card 1 -->
+            <div class="clothing-card" data-category="dresses">
+                <div class="card-image">
+                    <img src="https://images.unsplash.com/photo-1612336307429-8a898d10e223?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Floral Maxi Dress">
+                    <div class="ar-badge"><i class="fa-solid fa-vr-cardboard"></i> AR Ready</div>
+                    <div class="card-overlay">
+                        <button class="try-ar-btn"><i class="fa-solid fa-camera"></i> Try in AR</button>
+                    </div>
+                </div>
+                <div class="card-details">
+                    <div class="card-row">
+                        <h3 class="dress-name">Floral Maxi Dress</h3>
+                        <span class="price">₹2,499</span>
+                    </div>
+                    <p class="category">Dresses</p>
+                </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="clothing-card" data-category="shirts">
+                <div class="card-image">
+                    <img src="https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Cotton Blend Shirt">
+                    <div class="ar-badge"><i class="fa-solid fa-vr-cardboard"></i> AR Ready</div>
+                    <div class="card-overlay">
+                        <button class="try-ar-btn"><i class="fa-solid fa-camera"></i> Try in AR</button>
+                    </div>
+                </div>
+                <div class="card-details">
+                    <div class="card-row">
+                        <h3 class="dress-name">Cotton Blend Shirt</h3>
+                        <span class="price">₹1,299</span>
+                    </div>
+                    <p class="category">Shirts</p>
+                </div>
+            </div>
+
+            <!-- Card 5 -->
+            <div class="clothing-card" data-category="dresses">
+                <div class="card-image">
+                    <img src="https://images.unsplash.com/photo-1618932260643-eee4a2f652a6?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Evening Gown">
+                    <div class="ar-badge"><i class="fa-solid fa-vr-cardboard"></i> AR Ready</div>
+                    <div class="card-overlay">
+                        <button class="try-ar-btn"><i class="fa-solid fa-camera"></i> Try in AR</button>
+                    </div>
+                </div>
+                <div class="card-details">
+                    <div class="card-row">
+                        <h3 class="dress-name">Sequinned Evening Gown</h3>
+                        <span class="price">₹5,999</span>
+                    </div>
+                    <p class="category">Dresses</p>
+                </div>
+            </div>
+            
+            <!-- Card 6 -->
+            <div class="clothing-card" data-category="jackets">
+                <div class="card-image">
+                    <img src="https://images.unsplash.com/photo-1550639525-c97d455acf70?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Leather Jacket">
+                    <div class="ar-badge"><i class="fa-solid fa-vr-cardboard"></i> AR Ready</div>
+                    <div class="card-overlay">
+                        <button class="try-ar-btn"><i class="fa-solid fa-camera"></i> Try in AR</button>
+                    </div>
+                </div>
+                <div class="card-details">
+                    <div class="card-row">
+                        <h3 class="dress-name">Biker Leather Dress</h3>
+                        <span class="price">₹4,499</span>
+                    </div>
+                    <p class="category">Dresses</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="try-on" class="how-it-works">
+        <div class="section-header text-center">
+            <h2>How It Works</h2>
+            <p>Try on clothes from the comfort of your home in 3 simple steps.</p>
+        </div>
+        <div class="steps-container">
+            <div class="step-card">
+                <div class="step-icon">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                    <div class="step-number">1</div>
+                </div>
+                <h3>Choose a Dress</h3>
+                <p>Browse through our collection and select the item you want to try on.</p>
+            </div>
+            <div class="step-connector">
+                <div class="line"></div>
+            </div>
+            <div class="step-card">
+                <div class="step-icon">
+                    <i class="fa-solid fa-camera-retro"></i>
+                    <div class="step-number">2</div>
+                </div>
+                <h3>Upload or Capture</h3>
+                <p>Upload your full-body photo or open your camera for a live AR view.</p>
+            </div>
+            <div class="step-connector">
+                <div class="line"></div>
+            </div>
+            <div class="step-card">
+                <div class="step-icon">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <div class="step-number">3</div>
+                </div>
+                <h3>See the Magic</h3>
+                <p>Our AR technology perfectly fits the dress on your body instantly.</p>
+            </div>
+        </div>
+        <div class="demo-cta">
+            <button class="btn btn-primary btn-large">Try Interactive Demo Now</button>
+        </div>
+    </section>
+
+    <!-- Featured Collection -->
+    <section class="featured-collection">
+        <div class="section-header">
+            <h2>Trending Now</h2>
+            <p>Our most popular AR-ready items.</p>
+        </div>
+        <div class="trending-carousel">
+            <!-- Carousel Item 1 -->
+            <div class="trending-item">
+                <div class="trending-image">
+                    <img src="https://images.unsplash.com/photo-1554412933-514a83d2f3c8?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" alt="Summer Collection">
+                    <div class="overlay-gradient"></div>
+                    <div class="trending-info">
+                        <h4>Boho Chic Dress</h4>
+                        <div class="t-row">
+                            <span class="t-price">₹2,899</span>
+                            <span class="t-rating"><i class="fa-solid fa-star"></i> 4.9</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Carousel Item 2 -->
+            <div class="trending-item">
+                <div class="trending-image">
+                    <img src="https://images.unsplash.com/photo-1601333144130-8cbb312386b6?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" alt="Casual Wear">
+                    <div class="overlay-gradient"></div>
+                    <div class="trending-info">
+                        <h4>Urban Street Jacket</h4>
+                        <div class="t-row">
+                            <span class="t-price">₹3,450</span>
+                            <span class="t-rating"><i class="fa-solid fa-star"></i> 4.8</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Carousel Item 3 -->
+            <div class="trending-item">
+                <div class="trending-image">
+                    <img src="https://images.unsplash.com/photo-1617251137884-f135eccf6942?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" alt="Formal Wear">
+                    <div class="overlay-gradient"></div>
+                    <div class="trending-info">
+                        <h4>Designer Lehenga</h4>
+                        <div class="t-row">
+                            <span class="t-price">₹12,999</span>
+                            <span class="t-rating"><i class="fa-solid fa-star"></i> 5.0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+             <!-- Carousel Item 4 -->
+             <div class="trending-item">
+                <div class="trending-image">
+                    <img src="https://images.unsplash.com/photo-1596783049184-74cf8f2b7f03?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" alt="Winter Collection">
+                    <div class="overlay-gradient"></div>
+                    <div class="trending-info">
+                        <h4>Winter Cozy Coat</h4>
+                        <div class="t-row">
+                            <span class="t-price">₹4,200</span>
+                            <span class="t-rating"><i class="fa-solid fa-star"></i> 4.7</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer id="contact">
+        <div class="footer-content">
+            <div class="footer-brand">
+                <div class="logo">
+                    <i class="fa-solid fa-vr-cardboard"></i>
+                    <span>StyleMirror</span>
+                </div>
+                <p>Revolutionizing the way you shop for clothes online. Try before you buy with our cutting-edge AR technology.</p>
+                <div class="social-links">
+                    <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                    <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
+                </div>
+            </div>
+            <div class="footer-links">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#collections">Collections</a></li>
+                    <li><a href="#try-on">Virtual Try-On</a></li>
+                    <li><a href="#about">About Us</a></li>
+                </ul>
+            </div>
+             <div class="footer-links">
+                <h4>Legal</h4>
+                <ul>
+                    <li><a href="#">Privacy Policy</a></li>
+                    <li><a href="#">Terms of Service</a></li>
+                    <li><a href="#">Return Policy</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 StyleMirror - AR Virtual Trial | Clothing Store. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Modal for Try In AR Feature Mockup -->
+    <div id="arModal" class="modal">
+        <div class="modal-content glass-panel">
+            <span class="close-btn">&times;</span>
+            <div class="modal-header">
+                <h2>Virtual AR Try-On</h2>
+                <p>Initializing AR Camera...</p>
+            </div>
+            <div class="modal-body">
+                <div class="ar-scanner-container">
+                    <div class="scan-line"></div>
+                    <div class="camera-placeholder">
+                        <i class="fa-solid fa-video"></i>
+                        <p>Camera feed will appear here</p>
+                        <div class="frame-corners">
+                            <div class="tl"></div>
+                            <div class="tr"></div>
+                            <div class="bl"></div>
+                            <div class="br"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ar-controls">
+                    <button class="btn btn-secondary"><i class="fa-solid fa-upload"></i> Upload Photo instead</button>
+                    <button class="btn btn-primary"><i class="fa-solid fa-camera"></i> Take Snapshot</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

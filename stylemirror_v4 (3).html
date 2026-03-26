@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StyleMirror Pro</title>
+
+<!-- MediaPipe Pose — ~4MB, loads in ~5s, gives 33 real landmarks -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600&family=Josefin+Sans:wght@100;300;400&display=swap');
+:root{
+  --ink:#08080f; --gold:#b8965a; --gold2:#d4af7a;
+  --panel:#0f0f18; --glass:rgba(255,255,255,0.04);
+  --border:rgba(184,150,90,0.2); --text:#e8e0d0; --muted:#5a5450;
+  --green:#4caf88;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--ink);color:var(--text);font-family:'Josefin Sans',sans-serif;font-weight:300;height:100vh;overflow:hidden;user-select:none;}
+
+/* LOADING */
+#loadScreen{position:fixed;inset:0;background:var(--ink);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s,visibility .6s;}
+#loadScreen.gone{opacity:0;visibility:hidden;pointer-events:none;}
+.ll{font-family:'Cormorant Garamond',serif;font-size:3rem;font-weight:300;color:var(--gold);letter-spacing:.1em;}
+.ll em{font-style:italic;}
+.lsub{font-size:.62rem;letter-spacing:.35em;color:var(--muted);}
+.lbar-w{width:260px;height:2px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;}
+.lbar{height:100%;width:0%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .35s ease;border-radius:2px;}
+.lmsg{font-size:.62rem;letter-spacing:.2em;color:var(--muted);min-height:1.2em;font-style:italic;}
+
+/* LAYOUT */
+#app{display:grid;grid-template-columns:1fr 280px;grid-template-rows:50px 1fr;height:100vh;}
+#topbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 18px;background:rgba(8,8,15,.98);border-bottom:1px solid var(--border);}
+.brand{font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-weight:600;color:var(--gold);}
+.brand em{font-weight:300;font-style:italic;}
+.tbadge{font-size:.56rem;letter-spacing:.15em;padding:3px 8px;border-radius:20px;border:1px solid var(--border);color:var(--gold);background:rgba(184,150,90,.08);}
+.spacer{flex:1;}
+.lrow{display:flex;align-items:center;gap:6px;font-size:.62rem;letter-spacing:.12em;color:var(--muted);}
+.ldot{width:7px;height:7px;border-radius:50%;background:#333;transition:all .3s;}
+.ldot.on{background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.6}}
+#fpsEl{font-size:.68rem;color:var(--muted);}
+
+/* MIRROR */
+#mirrorWrap{position:relative;overflow:hidden;background:#020205;}
+#videoEl{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
+#mainCanvas{position:absolute;width:100%;height:100%;object-fit:cover;}
+.cm{position:absolute;width:18px;height:18px;pointer-events:none;}
+.cm.tl{top:12px;left:12px;border-top:1.5px solid var(--gold);border-left:1.5px solid var(--gold);}
+.cm.tr{top:12px;right:12px;border-top:1.5px solid var(--gold);border-right:1.5px solid var(--gold);}
+.cm.bl{bottom:12px;left:12px;border-bottom:1.5px solid var(--gold);border-left:1.5px solid var(--gold);}
+.cm.br{bottom:12px;right:12px;border-bottom:1.5px solid var(--gold);border-right:1.5px solid var(--gold);}
+#statusBar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:6px 16px;border-radius:30px;background:rgba(8,8,15,.82);border:1px solid var(--border);font-size:.6rem;letter-spacing:.14em;backdrop-filter:blur(10px);white-space:nowrap;}
+.sdot{width:5px;height:5px;border-radius:50%;}
+.sdot.g{background:var(--green);} .sdot.y{background:var(--gold);} .sdot.r{background:#e05a5a;}
+
+/* SIDEBAR */
+#sidebar{background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sb-tab{flex:1;padding:11px 4px;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;text-align:center;color:var(--muted);border-bottom:2px solid transparent;transition:all .2s;}
+.sb-tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+.sb-panel{display:none;flex:1;overflow-y:auto;padding:14px;gap:14px;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.sb-panel.active{display:flex;flex-direction:column;}
+.slbl{font-size:.56rem;letter-spacing:.25em;text-transform:uppercase;color:var(--gold);margin-bottom:7px;}
+.gm-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.gm-btn{background:var(--glass);border:1px solid var(--border);border-radius:5px;padding:9px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.08em;color:var(--muted);}
+.gm-btn .gi{font-size:1.4rem;}
+.gm-btn:hover,.gm-btn.active{border-color:var(--gold);color:var(--gold);background:rgba(184,150,90,.08);}
+.fab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+.fab{aspect-ratio:1;border-radius:4px;cursor:pointer;border:2px solid transparent;transition:all .2s;position:relative;overflow:hidden;}
+.fab:hover{transform:scale(1.1);z-index:2;}
+.fab.active{border-color:var(--gold);box-shadow:0 0 10px rgba(184,150,90,.5);}
+.sl-row{display:flex;flex-direction:column;gap:4px;}
+.sl-lbl{display:flex;justify-content:space-between;font-size:.62rem;}
+.sl-lbl span:first-child{color:var(--muted);}
+.sl-lbl span:last-child{color:var(--gold);}
+input[type=range]{width:100%;-webkit-appearance:none;height:2px;background:rgba(255,255,255,.08);border-radius:2px;outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:var(--gold);border-radius:50%;cursor:pointer;}
+.tg-row{display:flex;justify-content:space-between;align-items:center;font-size:.64rem;color:var(--muted);}
+.tg{width:30px;height:16px;background:rgba(255,255,255,.08);border-radius:8px;cursor:pointer;position:relative;transition:background .2s;border:1px solid var(--border);flex-shrink:0;}
+.tg.on{background:rgba(184,150,90,.3);border-color:var(--gold);}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--muted);transition:all .2s;}
+.tg.on::after{transform:translateX(14px);background:var(--gold);}
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.metric-card{background:var(--glass);border:1px solid var(--border);border-radius:4px;padding:8px;text-align:center;}
+.mv{font-family:'Cormorant Garamond',serif;font-size:1.1rem;color:var(--gold);}
+.ml{font-size:.52rem;letter-spacing:.12em;color:var(--muted);margin-top:2px;}
+.btn-gold{width:100%;padding:11px;background:linear-gradient(135deg,var(--gold),var(--gold2));border:none;border-radius:4px;font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);cursor:pointer;transition:opacity .2s;}
+.btn-gold:hover{opacity:.88;}
+.btn-out{width:100%;padding:9px;background:transparent;border:1px solid var(--border);border-radius:4px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:all .2s;}
+.btn-out:hover{border-color:var(--gold);color:var(--gold);}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(14px);background:rgba(8,8,15,.95);border:1px solid var(--border);color:var(--text);padding:9px 20px;border-radius:30px;font-size:.65rem;letter-spacing:.1em;opacity:0;transition:opacity .3s,transform .3s;z-index:1000;pointer-events:none;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+canvas#snapC{display:none;}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadScreen">
+  <div class="ll">Style<em>Mirror</em></div>
+  <div class="lsub">Virtual Trial Room</div>
+  <div class="lbar-w"><div class="lbar" id="lbar"></div></div>
+  <div class="lmsg" id="lmsg">Loading pose model…</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div id="topbar">
+    <div class="brand">Style<em>Mirror</em></div>
+    <div class="tbadge">MediaPipe · 33 Landmarks</div>
+    <div class="tbadge">Real-time Tracking</div>
+    <div class="spacer"></div>
+    <div id="fpsEl">-- fps</div>
+    <div class="lrow"><div class="ldot" id="ldot"></div><span id="liveLabel">Loading…</span></div>
+  </div>
+
+  <div id="mirrorWrap">
+    <video id="videoEl" autoplay playsinline muted></video>
+    <canvas id="mainCanvas"></canvas>
+    <div class="cm tl"></div><div class="cm tr"></div>
+    <div class="cm bl"></div><div class="cm br"></div>
+    <div id="statusBar">
+      <div class="sdot y" id="sdot"></div>
+      <span id="statusTxt">Initialising…</span>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="sb-tabs">
+      <div class="sb-tab active" onclick="switchTab(this,'style')">STYLE</div>
+      <div class="sb-tab" onclick="switchTab(this,'fit')">FIT</div>
+      <div class="sb-tab" onclick="switchTab(this,'body')">BODY</div>
+    </div>
+
+    <div class="sb-panel active" id="panel-style">
+      <div>
+        <div class="slbl">Garment</div>
+        <div class="gm-grid">
+          <div class="gm-btn active" onclick="pickGarment(this,'shirt')"><span class="gi">👔</span>Shirt</div>
+          <div class="gm-btn" onclick="pickGarment(this,'tshirt')"><span class="gi">👕</span>T-Shirt</div>
+          <div class="gm-btn" onclick="pickGarment(this,'kurta')"><span class="gi">🩱</span>Kurta</div>
+          <div class="gm-btn" onclick="pickGarment(this,'saree')"><span class="gi">🥻</span>Saree</div>
+        </div>
+      </div>
+      <div>
+        <div class="slbl">Fabric</div>
+        <div class="fab-grid" id="fabGrid"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <div class="slbl">Render</div>
+        <div class="tg-row"><span>Cloth Shadows</span><div class="tg on" id="tgShadow" onclick="this.classList.toggle('on')"></div></div>
+        <div class="tg-row"><span>Wrinkles</span><div class="tg on" id="tgWrinkle" onclick="this.classList.toggle('on')"></div></div>
+        <div class="tg-row"><span>Show Skeleton</span><div class="tg" id="tgSkel" onclick="this.classList.toggle('on')"></div></div>
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Opacity</span><span id="vOp">88%</span></div>
+        <input type="range" min="40" max="100" value="88" id="slOp" oninput="vOp.textContent=this.value+'%'">
+      </div>
+    </div>
+
+    <div class="sb-panel" id="panel-fit">
+      <div class="slbl">Fine Tune</div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Shoulder Width</span><span id="vSW">100%</span></div>
+        <input type="range" min="70" max="140" value="100" id="slSW" oninput="vSW.textContent=this.value+'%'">
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Length</span><span id="vLen">100%</span></div>
+        <input type="range" min="75" max="130" value="100" id="slLen" oninput="vLen.textContent=this.value+'%'">
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Sleeve Length</span><span id="vSL">100%</span></div>
+        <input type="range" min="10" max="130" value="100" id="slSL" oninput="vSL.textContent=this.value+'%'">
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Vertical Offset</span><span id="vVO">0</span></div>
+        <input type="range" min="-120" max="120" value="0" id="slVO" oninput="vVO.textContent=this.value">
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Horizontal Offset</span><span id="vHO">0</span></div>
+        <input type="range" min="-100" max="100" value="0" id="slHO" oninput="vHO.textContent=this.value">
+      </div>
+      <div class="sl-row">
+        <div class="sl-lbl"><span>Wrinkle Intensity</span><span id="vWI">55%</span></div>
+        <input type="range" min="0" max="100" value="55" id="slWI" oninput="vWI.textContent=this.value+'%'">
+      </div>
+      <button class="btn-out" onclick="resetFit()">↺ Reset</button>
+    </div>
+
+    <div class="sb-panel" id="panel-body">
+      <div class="slbl">Measurements</div>
+      <div class="metric-grid">
+        <div class="metric-card"><div class="mv" id="mS">--</div><div class="ml">SHOULDER</div></div>
+        <div class="metric-card"><div class="mv" id="mC">--</div><div class="ml">CHEST</div></div>
+        <div class="metric-card"><div class="mv" id="mW">--</div><div class="ml">WAIST</div></div>
+        <div class="metric-card"><div class="mv" id="mH">--</div><div class="ml">HEIGHT</div></div>
+      </div>
+      <div style="font-size:.58rem;color:var(--muted);line-height:1.8;font-style:italic;margin-top:4px;">
+        Stand fully visible · full body in frame · good lighting
+      </div>
+      <div class="slbl" style="margin-top:8px;">Save</div>
+      <button class="btn-gold" onclick="saveSnap()">📸 Capture Look</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<canvas id="snapC"></canvas>
+
+<script>
+// ═══════════════════════════════════
+// GLOBALS
+// ═══════════════════════════════════
+const video  = document.getElementById('videoEl');
+const canvas = document.getElementById('mainCanvas');
+const ctx    = canvas.getContext('2d');
+
+let garment = 'shirt';
+let activeFab = null;
+let poseData  = null;   // latest MediaPipe landmarks (normalised 0-1)
+let frameN=0, lastFpsT=performance.now(), fpsVal=0;
+const patCache={};
+
+// ═══════════════════════════════════
+// MEDIAPIPE POSE LANDMARK INDICES
+// ═══════════════════════════════════
+// 11=left_shoulder  12=right_shoulder
+// 13=left_elbow     14=right_elbow
+// 15=left_wrist     16=right_wrist
+// 23=left_hip       24=right_hip
+// 25=left_knee      26=right_knee
+// 27=left_ankle     28=right_ankle
+//  0=nose
+
+// ═══════════════════════════════════
+// FABRICS
+// ═══════════════════════════════════
+const FABRICS=[
+  // ── SOLIDS
+  {id:'white',    name:'White Cotton',    base:'#f5f0e8',alt:null,         t:'solid'   },
+  {id:'offwhite', name:'Cream Linen',     base:'#ede5cc',alt:null,         t:'solid'   },
+  {id:'ivory',    name:'Ivory Silk',      base:'#faf3e0',alt:null,         t:'silk'    },
+  {id:'navy',     name:'Navy Blue',       base:'#162848',alt:null,         t:'solid'   },
+  {id:'royalblue',name:'Royal Blue',      base:'#1a3fa0',alt:null,         t:'solid'   },
+  {id:'black',    name:'Jet Black',       base:'#0e0e16',alt:null,         t:'solid'   },
+  {id:'charcoal', name:'Charcoal',        base:'#2c2c36',alt:null,         t:'solid'   },
+  {id:'burgundy', name:'Burgundy',        base:'#5a1020',alt:null,         t:'solid'   },
+  {id:'wine',     name:'Deep Wine',       base:'#3d0a1a',alt:null,         t:'velvet'  },
+  {id:'forest',   name:'Forest Green',    base:'#1a3d25',alt:null,         t:'solid'   },
+  {id:'olive',    name:'Olive',           base:'#4a4a20',alt:null,         t:'solid'   },
+  {id:'mustard',  name:'Mustard',         base:'#c07c10',alt:null,         t:'solid'   },
+  {id:'golden',   name:'Saffron',         base:'#e08010',alt:null,         t:'solid'   },
+  {id:'sky',      name:'Sky Blue',        base:'#3a82b8',alt:null,         t:'solid'   },
+  {id:'teal',     name:'Teal Silk',       base:'#1a6060',alt:null,         t:'silk'    },
+  {id:'rose',     name:'Rose Pink',       base:'#b86070',alt:null,         t:'solid'   },
+  {id:'blush',    name:'Blush',           base:'#e8b0b0',alt:null,         t:'solid'   },
+  {id:'peach',    name:'Peach',           base:'#d89878',alt:null,         t:'solid'   },
+  {id:'lilac',    name:'Lilac',           base:'#9070b0',alt:null,         t:'solid'   },
+  {id:'maroon',   name:'Maroon Velvet',   base:'#500020',alt:null,         t:'velvet'  },
+  // ── STRIPES
+  {id:'istrip',   name:'Ivory Stripe',    base:'#ddd8c0',alt:'#b0a880',    t:'stripe'  },
+  {id:'nstrip',   name:'Navy Stripe',     base:'#162848',alt:'#e8e8f0',    t:'stripe'  },
+  {id:'rstrip',   name:'Red Stripe',      base:'#c02020',alt:'#f8e8e8',    t:'stripe'  },
+  {id:'gstrip',   name:'Green Stripe',    base:'#1a4a28',alt:'#c8e8c8',    t:'stripe'  },
+  // ── CHECKS & PLAIDS
+  {id:'bcheck',   name:'Brown Check',     base:'#6a4820',alt:'#3a2010',    t:'check'   },
+  {id:'bchk2',    name:'Blue Check',      base:'#2a5080',alt:'#102840',    t:'check'   },
+  {id:'gcheck',   name:'Green Plaid',     base:'#2a5030',alt:'#102018',    t:'plaid'   },
+  {id:'rcheck',   name:'Red Tartan',      base:'#8a2020',alt:'#1a1a4a',    t:'tartan'  },
+  // ── PRINTED & PATTERNED
+  {id:'floral',   name:'Floral Red',      base:'#8b2252',alt:'#f0c0d0',    t:'floral'  },
+  {id:'floralb',  name:'Floral Blue',     base:'#1a3870',alt:'#c0d8f8',    t:'floral'  },
+  {id:'paisley',  name:'Paisley',         base:'#4a1a60',alt:'#e8c060',    t:'paisley' },
+  {id:'batik',    name:'Indigo Batik',    base:'#1a2860',alt:'#c8b060',    t:'batik'   },
+  {id:'batik2',   name:'Brown Batik',     base:'#3a1a08',alt:'#d8a040',    t:'batik'   },
+  {id:'ikat',     name:'Ikat Weave',      base:'#6a2040',alt:'#e8c080',    t:'ikat'    },
+  // ── PREMIUM
+  {id:'gold',     name:'Gold Brocade',    base:'#b8965a',alt:'#7a5a20',    t:'brocade' },
+  {id:'silkgold', name:'Silk Gold',       base:'#c8a050',alt:null,         t:'silk'    },
+  {id:'silver',   name:'Silver Brocade',  base:'#8a8a9a',alt:'#5a5a6a',    t:'brocade' },
+  {id:'rawsilk',  name:'Raw Silk Beige',  base:'#c8b88a',alt:null,         t:'rawsilk' },
+  {id:'cotton',   name:'Grey Melange',    base:'#6a6a74',alt:'#4a4a54',    t:'melange' },
+  {id:'denim',    name:'Denim',           base:'#3a5878',alt:'#2a3858',    t:'denim'   },
+];
+
+activeFab = FABRICS[1];
+
+function buildFab(fab,sz=100){
+  const pc=document.createElement('canvas'); pc.width=sz; pc.height=sz;
+  const p=pc.getContext('2d');
+  const {base,alt,t}=fab;
+  p.fillStyle=base; p.fillRect(0,0,sz,sz);
+
+  if(t==='stripe'){
+    for(let d=-sz;d<sz*2;d+=12){p.fillStyle=alt;p.fillRect(d,0,5,sz);}
+  }
+  else if(t==='check'){
+    const cs=sz/6;
+    for(let r=0;r<7;r++) for(let c=0;c<7;c++)
+      if((r+c)%2===0){p.fillStyle=alt;p.fillRect(c*cs,r*cs,cs,cs);}
+  }
+  else if(t==='plaid'){
+    // Multi-line plaid
+    p.globalAlpha=0.55;
+    [sz/5,sz*2/5,sz*3/5,sz*4/5].forEach(pos=>{
+      p.fillStyle=alt; p.fillRect(pos-2,0,4,sz); p.fillRect(0,pos-2,sz,4);
+    });
+    p.globalAlpha=0.25;
+    p.fillStyle='#fff';
+    [sz/10,sz*3/10,sz*7/10,sz*9/10].forEach(pos=>{
+      p.fillRect(pos-1,0,2,sz); p.fillRect(0,pos-1,sz,2);
+    });
+    p.globalAlpha=1;
+  }
+  else if(t==='tartan'){
+    const cols=['#c03030','#0a0a40','#c8a020'];
+    const bands=[sz*.08,sz*.04,sz*.08,sz*.03,sz*.08,sz*.04,sz*.08];
+    let x=0;
+    bands.forEach((w,i)=>{
+      p.fillStyle=cols[i%cols.length]; p.fillRect(x,0,w,sz); x+=w;
+    });
+    p.globalAlpha=0.45;
+    let y=0;
+    bands.forEach((w,i)=>{
+      p.fillStyle=cols[i%cols.length]; p.fillRect(0,y,sz,w); y+=w;
+    });
+    p.globalAlpha=1;
+  }
+  else if(t==='floral'){
+    const pts=[[.2,.2],[.8,.2],[.5,.5],[.2,.8],[.8,.8],[.5,.15],[.15,.5],[.85,.5],[.5,.85]];
+    pts.forEach(([fx,fy])=>{
+      const cx=fx*sz,cy=fy*sz,r=sz*.085;
+      for(let a=0;a<Math.PI*2;a+=Math.PI/3.5){
+        p.beginPath();p.ellipse(cx+Math.cos(a)*r*.65,cy+Math.sin(a)*r*.65,r*.5,r*.22,a,0,Math.PI*2);
+        p.fillStyle=alt||'rgba(255,200,200,0.7)';p.fill();
+      }
+      p.beginPath();p.arc(cx,cy,r*.18,0,Math.PI*2);p.fillStyle='rgba(255,230,80,.9)';p.fill();
+    });
+  }
+  else if(t==='paisley'){
+    // Teardrop paisley shapes
+    [[.25,.25],[.75,.25],[.5,.6],[.2,.75],[.8,.75]].forEach(([fx,fy])=>{
+      const cx=fx*sz,cy=fy*sz,s=sz*.11;
+      p.save(); p.translate(cx,cy); p.rotate(Math.PI/4);
+      p.beginPath();
+      p.moveTo(0,-s); p.bezierCurveTo(s*.6,-s,s*.8,0,0,s);
+      p.bezierCurveTo(-s*.8,0,-s*.6,-s,0,-s);
+      p.fillStyle=alt||'rgba(232,192,96,0.7)'; p.fill();
+      p.beginPath(); p.arc(0,s*.4,s*.15,0,Math.PI*2);
+      p.fillStyle=base; p.fill();
+      p.restore();
+    });
+  }
+  else if(t==='batik'){
+    [[.3,.3],[.7,.3],[.5,.62],[.2,.72],[.8,.72],[.5,.12]].forEach(([fx,fy])=>{
+      [.15,.1,.055].forEach((ri,i)=>{
+        p.beginPath();p.arc(fx*sz,fy*sz,ri*sz,0,Math.PI*2);
+        p.strokeStyle=`rgba(${alt?'200,176,80':'255,220,100'},${0.4-i*.05})`;
+        p.lineWidth=1.5+i*.3;p.stroke();
+      });
+    });
+  }
+  else if(t==='ikat'){
+    // Ikat diamond weave
+    const step=sz/5;
+    for(let row=0;row<6;row++){
+      for(let col=0;col<6;col++){
+        p.save();
+        p.translate(col*step+(row%2)*step*0.5, row*step);
+        p.rotate(Math.PI/4);
+        p.fillStyle=(row+col)%2===0?alt:base;
+        p.fillRect(-step*.28,-step*.28,step*.56,step*.56);
+        p.restore();
+      }
+    }
+  }
+  else if(t==='brocade'){
+    p.strokeStyle='rgba(255,255,180,0.22)'; p.lineWidth=0.5;
+    for(let i=0;i<sz;i+=9){p.beginPath();p.moveTo(i,0);p.lineTo(i,sz);p.stroke();}
+    for(let j=0;j<sz;j+=9){p.beginPath();p.moveTo(0,j);p.lineTo(sz,j);p.stroke();}
+    for(let y=4;y<sz;y+=9) for(let x=4;x<sz;x+=9){
+      p.beginPath();p.arc(x,y,1.8,0,Math.PI*2);p.fillStyle='rgba(255,240,150,.38)';p.fill();
+    }
+  }
+  else if(t==='silk'){
+    const g=p.createLinearGradient(0,0,sz,sz);
+    g.addColorStop(0,base);g.addColorStop(.38,lighten(base,.2));g.addColorStop(.62,lighten(base,.08));g.addColorStop(1,base);
+    p.fillStyle=g;p.fillRect(0,0,sz,sz);
+  }
+  else if(t==='rawsilk'){
+    // Subtle texture lines
+    p.globalAlpha=0.12;
+    for(let i=0;i<sz;i+=3){
+      p.fillStyle=Math.random()>0.5?'#fff':'#000';
+      p.fillRect(i,0,1,sz);
+    }
+    p.globalAlpha=1;
+  }
+  else if(t==='velvet'){
+    const g=p.createRadialGradient(sz*.3,sz*.3,0,sz*.5,sz*.5,sz*.7);
+    g.addColorStop(0,lighten(base,.12));g.addColorStop(1,base);
+    p.fillStyle=g;p.fillRect(0,0,sz,sz);
+    p.globalAlpha=0.07;
+    for(let i=0;i<sz;i+=2){p.fillStyle=i%4===0?'#fff':'#000';p.fillRect(i,0,1,sz);}
+    p.globalAlpha=1;
+  }
+  else if(t==='melange'){
+    for(let i=0;i<2800;i++){
+      p.fillStyle=Math.random()>.5?base:alt;
+      p.fillRect(Math.random()*sz,Math.random()*sz,1.5,1.5);
+    }
+  }
+  else if(t==='denim'){
+    // Diagonal twill weave
+    p.globalAlpha=0.18;
+    for(let d=-sz;d<sz*2;d+=4){
+      p.strokeStyle='rgba(255,255,255,0.5)'; p.lineWidth=1.5;
+      p.beginPath(); p.moveTo(d,0); p.lineTo(d+sz,sz); p.stroke();
+    }
+    p.globalAlpha=1;
+  }
+  return pc;
+}
+
+function lighten(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgb(${Math.min(255,((n>>16)&255)+Math.round(255*a))},${Math.min(255,((n>>8)&255)+Math.round(255*a))},${Math.min(255,(n&255)+Math.round(255*a))})`;
+}
+function getPat(){
+  const f=activeFab;
+  if(patCache[f.id]) return patCache[f.id];
+  const pc=buildFab(f,110);
+  patCache[f.id+'_c']=pc;
+  patCache[f.id]=ctx.createPattern(pc,'repeat');
+  return patCache[f.id];
+}
+function clearPats(){Object.keys(patCache).forEach(k=>delete patCache[k]);}
+
+// Build swatches
+FABRICS.forEach((fab,i)=>{
+  const el=document.createElement('div');
+  el.className='fab'+(i===1?' active':'');
+  el.title=fab.name;
+  el.style.cssText=`background-image:url(${buildFab(fab,44).toDataURL()});background-size:cover;`;
+  el.onclick=()=>{
+    document.querySelectorAll('.fab').forEach(f=>f.classList.remove('active'));
+    el.classList.add('active'); activeFab=fab; clearPats();
+  };
+  document.getElementById('fabGrid').appendChild(el);
+});
+
+// ═══════════════════════════════════
+// LOAD PROGRESS HELPERS
+// ═══════════════════════════════════
+function setLoad(pct,msg){
+  document.getElementById('lbar').style.width=pct+'%';
+  document.getElementById('lmsg').textContent=msg;
+}
+
+// ═══════════════════════════════════
+// MEDIAPIPE INIT
+// ═══════════════════════════════════
+async function initPose(){
+  setLoad(10,'Loading MediaPipe Pose…');
+
+  const pose = new Pose({
+    locateFile: file =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+  });
+
+  pose.setOptions({
+    modelComplexity: 1,          // 0=fastest, 1=balanced, 2=accurate
+    smoothLandmarks: true,       // built-in smoothing!
+    enableSegmentation: false,
+    smoothSegmentation: false,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5,
+  });
+
+  pose.onResults(results => {
+    poseData = results.poseLandmarks || null;
+  });
+
+  setLoad(40,'Starting camera…');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false
+    });
+    video.srcObject = stream;
+    await new Promise(r=>video.onloadedmetadata=r);
+    video.play();
+    canvas.width  = video.videoWidth  || 640;
+    canvas.height = video.videoHeight || 480;
+  } catch(e){
+    setLoad(100,'Camera denied – please allow camera access and reload.');
+    return;
+  }
+
+  setLoad(70,'Warming up model…');
+
+  // Use MediaPipe Camera utility to feed frames
+  const cam = new Camera(video, {
+    onFrame: async () => { await pose.send({image: video}); },
+    width: 640, height: 480
+  });
+  await cam.start();
+
+  setLoad(100,'Ready!');
+  document.getElementById('ldot').classList.add('on');
+  document.getElementById('liveLabel').textContent='LIVE';
+  clearPats();
+
+  await new Promise(r=>setTimeout(r,400));
+  document.getElementById('loadScreen').classList.add('gone');
+  requestAnimationFrame(renderLoop);
+}
+
+// ═══════════════════════════════════
+// LANDMARK → CANVAS COORDS
+// Convert MediaPipe normalised (0-1) to canvas pixels, mirrored
+// ═══════════════════════════════════
+function lm(idx){
+  if(!poseData || !poseData[idx]) return null;
+  const p = poseData[idx];
+  if(p.visibility < 0.3) return null;
+  // Mirror X because video is CSS-flipped
+  return {
+    x: (1 - p.x) * canvas.width,
+    y: p.y * canvas.height,
+    v: p.visibility
+  };
+}
+// lm with fallback
+function lmF(idx, fallback){ return lm(idx) || fallback; }
+
+// ═══════════════════════════════════
+// SLIDERS
+// ═══════════════════════════════════
+const gv = id => parseFloat(document.getElementById(id).value);
+function params(){
+  return {
+    opacity:  gv('slOp')/100,
+    sw:       gv('slSW')/100,
+    len:      gv('slLen')/100,
+    slv:      gv('slSL')/100,
+    vo:       gv('slVO'),
+    ho:       gv('slHO'),
+    wi:       gv('slWI')/100,
+    shadows:  document.getElementById('tgShadow').classList.contains('on'),
+    wrinkles: document.getElementById('tgWrinkle').classList.contains('on'),
+    showSkel: document.getElementById('tgSkel').classList.contains('on'),
+  };
+}
+
+// ═══════════════════════════════════
+// GARMENT DRAWING
+// ═══════════════════════════════════
+function lerp(a,b,t){return a+(b-a)*t;}
+
+function draw(p){
+  if(!poseData){ drawFallback(p); return; }
+
+  const LS=lm(11), RS=lm(12);
+  const LE=lm(13), RE=lm(14);
+  const LW=lm(15), RW=lm(16);
+  const LH=lm(23), RH=lm(24);
+  const LK=lm(25), RK=lm(26);
+  const LA=lm(27), RA=lm(28);
+  const NOSE=lm(0);
+  if(!LS||!RS){ drawFallback(p); return; }
+
+  const W=canvas.width, H=canvas.height;
+  const vo=p.vo, ho=p.ho;
+
+  // ── SHOULDER midpoint and raw span
+  const sMidX = (LS.x+RS.x)/2 + ho;
+  const sMidY = (LS.y+RS.y)/2 + vo;
+  const rawSpan = Math.abs(RS.x - LS.x);   // actual shoulder width in px
+
+  // ── Scale by user shoulder-width slider
+  const span = rawSpan * p.sw;
+
+  // ── SHOULDER corners (expanded outward to cover deltoid)
+  const lsX = sMidX - span*0.58;
+  const rsX = sMidX + span*0.58;
+  const sY  = sMidY;
+
+  // ── HIP corners (real landmarks, expanded)
+  const lhX = LH ? LH.x+ho : lsX + span*0.04;
+  const rhX = RH ? RH.x+ho : rsX - span*0.04;
+  const hY  = LH ? LH.y+vo : sY + rawSpan*1.0;
+
+  // ── ARM joints (real landmarks)
+  const leX = LE ? LE.x+ho : lsX - rawSpan*0.55;
+  const leY = LE ? LE.y+vo : sY  + rawSpan*0.45;
+  const lwX = LW ? LW.x+ho : leX - rawSpan*0.08;
+  const lwY = LW ? LW.y+vo : leY + rawSpan*0.40;
+  const reX = RE ? RE.x+ho : rsX + rawSpan*0.55;
+  const reY = RE ? RE.y+vo : sY  + rawSpan*0.45;
+  const rwX = RW ? RW.x+ho : reX + rawSpan*0.08;
+  const rwY = RW ? RW.y+vo : reY + rawSpan*0.40;
+
+  // ── NECK base (between nose and shoulders)
+  const neckX = sMidX;
+  const neckY = NOSE ? lerp(NOSE.y+vo, sY, 0.40) : sY - rawSpan*0.06;
+
+  // ── HEM
+  const torsoH = hY - sY;
+  const botY = garment==='saree' ? sY+torsoH*1.9*p.len
+             : garment==='kurta' ? sY+torsoH*1.6*p.len
+             :                     sY+torsoH*1.08*p.len;
+
+  // ── SLEEVE geometry
+  const slMul = garment==='tshirt'?0.42 : garment==='kurta'?1.0 : 0.84;
+  const sl  = p.slv * slMul;
+  const t1  = Math.min(sl, 1.0);
+  const t2  = Math.max(sl-1.0, 0);
+  // sleeve tube half-width (fat enough to cover arm)
+  const slW = rawSpan * 0.20;
+
+  ctx.save();
+  ctx.globalAlpha = p.opacity;
+  const pat = getPat();
+
+  if(garment==='saree'){
+    drawSaree(pat,p,lsX,rsX,sY,lhX,rhX,hY,botY,
+              leX,leY,reX,reY,lwX,lwY,rwX,rwY,
+              span,neckX,neckY,torsoH,t1,t2,slW);
+  } else {
+    drawGarment(pat,p,
+      lsX,rsX,sY, lhX,rhX,hY, botY,
+      leX,leY, reX,reY, lwX,lwY, rwX,rwY,
+      span, neckX, neckY, t1, t2, slW);
+  }
+
+  if(p.showSkel) drawSkeleton();
+  ctx.restore();
+
+  const refPx = LA ? (LA.y-sY) : (H*0.88-sY);
+  const ppx = 170/(refPx||1);
+  document.getElementById('mS').textContent=Math.round(span*ppx*2)+'cm';
+  document.getElementById('mC').textContent=Math.round(span*ppx*2.1)+'cm';
+  document.getElementById('mW').textContent=Math.round(Math.abs(rhX-lhX)*ppx*1.85)+'cm';
+  document.getElementById('mH').textContent=Math.round(refPx*ppx)+'cm';
+}
+
+// ════════════════════════════════════════════════════════════
+//  drawGarment — SIMPLE solid approach, guaranteed no gaps
+//
+//  Layer order (painter's algorithm):
+//  1. Sleeves (behind body so shoulder seam is clean)
+//  2. TORSO — one big polygon: neck → shoulders → hips → hem
+//  3. NECK FILL — solid block from chin to chest
+//  4. COLLAR detail on very top
+// ════════════════════════════════════════════════════════════
+function drawGarment(pat,p,
+    lsX,rsX,sY, lhX,rhX,hY, botY,
+    leX,leY, reX,reY, lwX,lwY, rwX,rwY,
+    span, neckX, neckY, t1, t2, slW){
+
+  // ── How wide the torso is at each level
+  //    chest = shoulder width + padding
+  //    waist = between the hip points
+  //    hem   = slightly flared
+  const cPad = span * 0.10;          // chest padding beyond shoulder
+  const cL = lsX - cPad,  cR = rsX + cPad;   // chest corners
+  const wL = lhX - cPad*0.6, wR = rhX + cPad*0.6; // waist/hip corners
+  const torsoH = botY - sY;
+
+  // ── 1. SLEEVES BEHIND BODY
+  drawSleevePair(pat,p, lsX,sY,leX,leY,lwX,lwY, rsX,sY,reX,reY,rwX,rwY, slW,t1,t2);
+
+  // ── 2. TORSO — full polygon from neck level to hem
+  //    Top edge goes across at neckY (above shoulders) so chest/neck gap is filled
+  const topY = neckY + (sY - neckY)*0.3;  // slightly below neck, above shoulder
+  ctx.beginPath();
+  ctx.moveTo(neckX - span*0.22, topY);     // top-left  (neck width)
+  ctx.lineTo(neckX + span*0.22, topY);     // top-right
+  ctx.lineTo(cR, sY);                       // right shoulder cap
+  // right side curves from chest → waist → hem
+  ctx.bezierCurveTo(
+    cR + span*0.03, sY + torsoH*0.3,
+    wR + span*0.02, sY + torsoH*0.6,
+    wR, botY
+  );
+  ctx.lineTo(wL, botY);                     // hem
+  // left side curves from hem → waist → chest
+  ctx.bezierCurveTo(
+    wL - span*0.02, sY + torsoH*0.6,
+    cL - span*0.03, sY + torsoH*0.3,
+    cL, sY                                  // left shoulder cap
+  );
+  ctx.closePath();
+  ctx.fillStyle = pat;
+  ctx.fill();
+  shadeFill(p, cL, cR, topY, botY);
+
+  // ── 3. NECK FILL — solid slab from chin down to chest
+  //    Guaranteed to cover any gap between collar and body
+  const nFill_halfW = span * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(neckX - nFill_halfW, neckY - span*0.04);
+  ctx.lineTo(neckX + nFill_halfW, neckY - span*0.04);
+  ctx.lineTo(neckX + nFill_halfW, topY + span*0.04);
+  ctx.lineTo(neckX - nFill_halfW, topY + span*0.04);
+  ctx.closePath();
+  ctx.fillStyle = pat;
+  ctx.fill();
+
+  // ── 4. COLLAR on very top
+  drawCollar(pat, p, lsX, rsX, sY, neckX, neckY, span);
+  if(p.wrinkles && p.wi>0) drawWrinkles(cL, cR, sY, botY, span, p.wi);
+  if(garment==='shirt') addShirtButtons(neckX, neckY, botY, span);
+  if(garment==='kurta') addKurtaDetails(neckX, neckY, botY, span);
+}
+
+// ════════════════════════════════════════════════════════════
+//  drawSleevePair — draw both sleeves as fat polygons
+//  Each sleeve = two segments (sh→el, el→wr) with generous width
+//  drawn as a SINGLE connected polygon so there's no elbow gap
+// ════════════════════════════════════════════════════════════
+function drawSleevePair(pat,p, lsX,lsY,leX,leY,lwX,lwY, rsX,rsY,reX,reY,rwX,rwY, slW,t1,t2){
+  [
+    {shX:lsX,shY:lsY,elX:leX,elY:leY,wrX:lwX,wrY:lwY,side:-1},
+    {shX:rsX,shY:rsY,elX:reX,elY:reY,wrX:rwX,wrY:rwY,side:+1}
+  ].forEach(({shX,shY,elX,elY,wrX,wrY,side})=>{
+
+    // Vector for each segment
+    const dx1=elX-shX, dy1=elY-shY, len1=Math.hypot(dx1,dy1)||1;
+    const nx1=-dy1/len1*slW, ny1=dx1/len1*slW;   // perp * halfwidth
+
+    const dx2=wrX-elX, dy2=wrY-elY, len2=Math.hypot(dx2,dy2)||1;
+    const nx2=-dy2/len2*slW, ny2=dx2/len2*slW;
+
+    // Sleeve endpoint
+    const endX = t1<1 ? lerp(shX,elX,t1) : lerp(elX,wrX,t2);
+    const endY = t1<1 ? lerp(shY,elY,t1) : lerp(elY,wrY,t2);
+    const enx  = t1<1 ? nx1 : nx2;
+    const eny  = t1<1 ? ny1 : ny2;
+    // narrow slightly at cuff
+    const cuffS = 0.80;
+
+    ctx.beginPath();
+    if(t1 <= 1){
+      // ── Segment 1 only
+      ctx.moveTo(shX + nx1, shY + ny1);
+      ctx.lineTo(endX + nx1, endY + ny1);
+      ctx.lineTo(endX - nx1*cuffS, endY - ny1*cuffS);
+      ctx.lineTo(shX - nx1, shY - ny1);
+    } else {
+      // ── Both segments — polygon bends at elbow
+      //  front edge: sh → el → end
+      ctx.moveTo(shX + nx1,    shY + ny1);
+      ctx.lineTo(elX + nx1,    elY + ny1);    // elbow front (seg1 side)
+      ctx.lineTo(elX + nx2,    elY + ny2);    // elbow front (seg2 side)
+      ctx.lineTo(endX + nx2,   endY + ny2);
+      // cuff
+      ctx.lineTo(endX - nx2*cuffS, endY - ny2*cuffS);
+      //  back edge: end → el → sh
+      ctx.lineTo(elX - nx2,    elY - ny2);
+      ctx.lineTo(elX - nx1,    elY - ny1);
+      ctx.lineTo(shX - nx1,    shY - ny1);
+    }
+    ctx.closePath();
+    ctx.fillStyle = pat;
+    ctx.fill();
+    shadeFill(p, shX - slW*2, shX + slW*2, shY, endY);
+
+    // cuff line
+    ctx.beginPath();
+    ctx.moveTo(endX + enx,        endY + eny);
+    ctx.lineTo(endX - enx*cuffS,  endY - eny*cuffS);
+    ctx.strokeStyle='rgba(0,0,0,0.30)';
+    ctx.lineWidth=2.5; ctx.stroke();
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  SAREE
+// ════════════════════════════════════════════════════════════
+function drawSaree(pat,p,lsX,rsX,sY,lhX,rhX,hY,botY,
+                   leX,leY,reX,reY,lwX,lwY,rwX,rwY,
+                   span,neckX,neckY,torsoH,t1,t2,slW){
+  const waistY = sY + torsoH*0.27;
+  const shortT1 = Math.min(t1*0.38, 0.38);
+
+  // Blouse
+  const cPad = span*0.10;
+  ctx.beginPath();
+  ctx.moveTo(lsX-cPad, sY);
+  ctx.lineTo(rsX+cPad, sY);
+  ctx.lineTo(rsX+cPad*0.5, waistY);
+  ctx.lineTo(lsX-cPad*0.5, waistY);
+  ctx.closePath();
+  ctx.fillStyle=pat; ctx.fill(); shadeFill(p,lsX,rsX,sY,waistY);
+
+  // Neck fill for blouse
+  ctx.beginPath();
+  ctx.moveTo(neckX-span*0.22, neckY-span*0.02);
+  ctx.lineTo(neckX+span*0.22, neckY-span*0.02);
+  ctx.lineTo(neckX+span*0.22, sY+span*0.02);
+  ctx.lineTo(neckX-span*0.22, sY+span*0.02);
+  ctx.closePath(); ctx.fillStyle=pat; ctx.fill();
+
+  // Short sleeves
+  drawSleevePair(pat,p, lsX,sY,leX,leY,lwX,lwY, rsX,sY,reX,reY,rwX,rwY, slW*0.85,shortT1,0);
+
+  // Skirt
+  ctx.beginPath();
+  ctx.moveTo(lhX-span*0.06, waistY);
+  ctx.bezierCurveTo(lhX-span*0.12,hY,lhX-span*0.06,botY-torsoH*0.09,lhX,botY);
+  ctx.lineTo(rhX,botY);
+  ctx.bezierCurveTo(rhX+span*0.06,botY-torsoH*0.09,rhX+span*0.12,hY,rhX+span*0.06,waistY);
+  ctx.closePath(); ctx.fillStyle=pat; ctx.fill(); shadeFill(p,lhX,rhX,waistY,botY);
+
+  // Pallu
+  ctx.save(); ctx.globalAlpha=p.opacity*0.84;
+  ctx.beginPath();
+  ctx.moveTo(lsX,sY);
+  ctx.bezierCurveTo(lsX-span*0.28,sY+torsoH*0.4,lsX-span*0.4,hY,lsX-span*0.1,botY-torsoH*0.14);
+  ctx.bezierCurveTo(lsX+span*0.08,botY-torsoH*0.04,lsX+span*0.24,hY*0.88+waistY*0.12,lhX,waistY);
+  ctx.bezierCurveTo(lhX+span*0.04,waistY-torsoH*0.08,lsX-span*0.04,sY+torsoH*0.2,lsX,sY);
+  ctx.closePath(); ctx.fillStyle=pat; ctx.fill(); shadeFill(p,lsX-span*0.4,lhX,sY,botY);
+  ctx.restore();
+
+  // Pleats
+  ctx.save(); ctx.globalAlpha=p.opacity*0.5;
+  for(let i=0;i<7;i++){
+    const px=neckX-span*0.09+i*span*0.028;
+    ctx.beginPath(); ctx.moveTo(px,waistY); ctx.lineTo(px-span*0.024,waistY+torsoH*0.5);
+    ctx.strokeStyle=i%2===0?'rgba(0,0,0,0.3)':'rgba(255,255,255,0.2)'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+  ctx.restore();
+
+  // Hem border
+  ctx.save(); ctx.globalAlpha=p.opacity*0.95;
+  ctx.beginPath(); ctx.moveTo(lhX,botY); ctx.lineTo(rhX,botY);
+  ctx.strokeStyle=activeFab.alt||'rgba(210,175,60,0.85)'; ctx.lineWidth=8; ctx.stroke();
+  ctx.restore();
+
+  drawCollar(pat,p,lsX,rsX,sY,neckX,neckY,span);
+}
+
+// ════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════
+function shadeFill(p, lx, rx, ty, by){
+  if(!p.shadows) return;
+  const sg = ctx.createLinearGradient(lx,0,rx,0);
+  sg.addColorStop(0,   'rgba(0,0,0,0.22)');
+  sg.addColorStop(0.14,'rgba(0,0,0,0.04)');
+  sg.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+  sg.addColorStop(0.86,'rgba(0,0,0,0.04)');
+  sg.addColorStop(1,   'rgba(0,0,0,0.22)');
+  ctx.fillStyle=sg; ctx.fill();
+  const tg = ctx.createLinearGradient(0,ty,0,by);
+  tg.addColorStop(0,  'rgba(255,255,255,0.07)');
+  tg.addColorStop(0.4,'rgba(0,0,0,0)');
+  tg.addColorStop(1,  'rgba(0,0,0,0.18)');
+  ctx.fillStyle=tg; ctx.fill();
+}
+
+function drawWrinkles(lx, rx, ty, by, span, wi){
+  if(!wi) return;
+  ctx.save(); ctx.globalAlpha=0.07*wi;
+  const n=Math.round(3+wi*4);
+  for(let i=0;i<n;i++){
+    const t=(i+1)/(n+1);
+    const wx=lx+(rx-lx)*t, depth=(0.5-Math.abs(t-0.5))*span*0.07*wi;
+    ctx.beginPath(); ctx.moveTo(wx,ty);
+    ctx.quadraticCurveTo(wx+(Math.random()-0.5)*10,ty+depth*0.4,wx+(t-0.5)*6,ty+depth);
+    ctx.strokeStyle=i%2===0?'rgba(0,0,0,0.7)':'rgba(255,255,255,0.45)';
+    ctx.lineWidth=0.8; ctx.stroke();
+  }
+  for(let f=0;f<3;f++){
+    const fy=ty+(by-ty)*((f+1)/4);
+    ctx.beginPath();
+    ctx.moveTo(lx+span*0.1,fy); ctx.bezierCurveTo(lx+span*0.22,fy+6,rx-span*0.22,fy+6,rx-span*0.1,fy);
+    ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=0.8; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function addShirtButtons(neckX,neckY,botY,span){
+  ctx.save(); ctx.globalAlpha=0.32;
+  ctx.beginPath(); ctx.moveTo(neckX,neckY+span*0.08); ctx.lineTo(neckX,botY-span*0.05);
+  ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=2.5; ctx.stroke();
+  const bc=Math.min(8,Math.floor((botY-neckY)/(span*0.085)));
+  for(let i=0;i<bc;i++){
+    const by=neckY+span*0.10+i*span*0.085;
+    ctx.beginPath(); ctx.arc(neckX,by,3,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.75)'; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=0.7; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function addKurtaDetails(neckX,neckY,botY,span){
+  ctx.save(); ctx.globalAlpha=0.32;
+  ctx.beginPath(); ctx.moveTo(neckX,neckY+span*0.06); ctx.lineTo(neckX,neckY+span*0.30);
+  ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=3; ctx.stroke();
+  for(let d=-3;d<=3;d++){
+    ctx.beginPath(); ctx.arc(neckX+d*8,neckY-span*0.03,2.2,0,Math.PI*2);
+    ctx.fillStyle='rgba(220,190,80,0.65)'; ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+// ════════════════════════════════════════════════════════════
+//  COLLAR
+// ════════════════════════════════════════════════════════════
+function drawCollar(pat,p,lsX,rsX,sY,neckX,neckY,span){
+  const nW = span * 0.20;
+  const ch = span * 0.06;
+
+  if(garment==='tshirt'){
+    // Crew neck band
+    ctx.beginPath();
+    ctx.ellipse(neckX, neckY+ch*0.3, nW*0.72, ch*1.1, 0, 0, Math.PI*2);
+    ctx.fillStyle=pat; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.22)'; ctx.lineWidth=2; ctx.stroke();
+
+  } else if(garment==='kurta'){
+    // Mandarin collar — solid upright band
+    ctx.beginPath();
+    ctx.moveTo(neckX-nW*0.62, sY);
+    ctx.lineTo(neckX-nW*0.55, neckY-ch*1.2);
+    ctx.lineTo(neckX+nW*0.55, neckY-ch*1.2);
+    ctx.lineTo(neckX+nW*0.62, sY);
+    ctx.closePath();
+    ctx.fillStyle=pat; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1.5; ctx.stroke();
+
+  } else {
+    // Shirt collar — left wing
+    ctx.beginPath();
+    ctx.moveTo(neckX-nW*0.10, sY);
+    ctx.lineTo(neckX-nW*0.62, sY + ch*0.2);
+    ctx.lineTo(neckX-nW*0.55, neckY-ch*0.8);
+    ctx.lineTo(neckX-nW*0.05, neckY+ch*0.5);
+    ctx.closePath();
+    ctx.fillStyle=pat; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.28)'; ctx.lineWidth=1.5; ctx.stroke();
+    // right wing
+    ctx.beginPath();
+    ctx.moveTo(neckX+nW*0.10, sY);
+    ctx.lineTo(neckX+nW*0.62, sY + ch*0.2);
+    ctx.lineTo(neckX+nW*0.55, neckY-ch*0.8);
+    ctx.lineTo(neckX+nW*0.05, neckY+ch*0.5);
+    ctx.closePath();
+    ctx.fillStyle=pat; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.28)'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  FALLBACK (pose not detected)
+// ════════════════════════════════════════════════════════════
+function drawFallback(p){
+  const W=canvas.width, H=canvas.height;
+  const rawSpan = W*0.18;
+  const span    = rawSpan * p.sw;
+  const sY=H*0.22+p.vo, hY=H*0.56+p.vo;
+  const botY=garment==='saree'?H*0.93+p.vo:garment==='kurta'?H*0.76+p.vo:H*0.62+p.vo;
+  const lsX=W/2-span*0.58+p.ho, rsX=W/2+span*0.58+p.ho;
+  const neckX=W/2+p.ho, neckY=sY-rawSpan*0.08;
+  const leX=lsX-rawSpan*0.62, leY=sY+rawSpan*0.50;
+  const lwX=leX-rawSpan*0.06, lwY=leY+rawSpan*0.42;
+  const reX=rsX+rawSpan*0.62, reY=sY+rawSpan*0.50;
+  const rwX=reX+rawSpan*0.06, rwY=reY+rawSpan*0.42;
+  const lhX=lsX+rawSpan*0.06, rhX=rsX-rawSpan*0.06;
+  const torsoH=hY-sY;
+  const slMul=garment==='tshirt'?0.42:garment==='kurta'?1.0:0.84;
+  const sl=p.slv*slMul, t1=Math.min(sl,1), t2=Math.max(sl-1,0);
+  const slW=rawSpan*0.20;
+  ctx.save(); ctx.globalAlpha=p.opacity; const pat=getPat();
+  if(garment==='saree'){
+    drawSaree(pat,p,lsX,rsX,sY,lhX,rhX,hY,botY,leX,leY,reX,reY,lwX,lwY,rwX,rwY,span*1.16,neckX,neckY,torsoH,t1,t2,slW);
+  } else {
+    drawGarment(pat,p,lsX,rsX,sY,lhX,rhX,hY,botY,leX,leY,reX,reY,lwX,lwY,rwX,rwY,span*1.16,neckX,neckY,t1,t2,slW);
+  }
+  ctx.restore();
+}
+
+// ─────────────────────
+// SKELETON
+// ─────────────────────
+function drawSkeleton(){
+  if(!poseData) return;
+  ctx.save(); ctx.globalAlpha=0.65;
+  [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]]
+    .forEach(([a,b])=>{
+      const A=lm(a),B=lm(b);
+      if(A&&B){ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.strokeStyle='#4caf88';ctx.lineWidth=2;ctx.stroke();}
+    });
+  poseData.forEach((pt,i)=>{
+    if(pt.visibility>0.4){
+      ctx.beginPath();ctx.arc((1-pt.x)*canvas.width,pt.y*canvas.height,3.5,0,Math.PI*2);
+      ctx.fillStyle=i>=11&&i<=16?'#b8965a':'#4caf88';ctx.fill();
+    }
+  });
+  ctx.restore();
+}
+
+
+// ═══════════════════════════════════
+// RENDER LOOP
+// ═══════════════════════════════════
+function renderLoop(ts){
+  requestAnimationFrame(renderLoop);
+  frameN++;
+  if(ts-lastFpsT>=1000){ fpsVal=frameN; frameN=0; lastFpsT=ts; document.getElementById('fpsEl').textContent=fpsVal+' fps'; }
+
+  if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){
+    canvas.width=video.videoWidth||640; canvas.height=video.videoHeight||480; clearPats();
+  }
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const p=params();
+  draw(p);
+
+  // Status
+  if(poseData){
+    const ls=poseData[11], rs=poseData[12];
+    const conf=((ls?.visibility||0)+(rs?.visibility||0))/2;
+    if(conf>.6) setStatus('g','Body locked ✓');
+    else if(conf>.3) setStatus('y','Partial tracking');
+    else setStatus('r','Step back · full body needed');
+  } else {
+    setStatus('y','Searching for body…');
+  }
+}
+
+function setStatus(col,msg){
+  document.getElementById('sdot').className='sdot '+col;
+  document.getElementById('statusTxt').textContent=msg;
+}
+
+// ═══════════════════════════════════
+// UI
+// ═══════════════════════════════════
+function pickGarment(btn,type){
+  document.querySelectorAll('.gm-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); garment=type;
+}
+function switchTab(tab,panel){
+  document.querySelectorAll('.sb-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.sb-panel').forEach(p=>p.classList.remove('active'));
+  tab.classList.add('active'); document.getElementById('panel-'+panel).classList.add('active');
+}
+function resetFit(){
+  [['slSW',100],['slLen',100],['slSL',100],['slVO',0],['slHO',0],['slWI',55],['slOp',88]].forEach(([id,v])=>{
+    document.getElementById(id).value=v;
+  });
+  ['vSW','vLen','vSL'].forEach(id=>document.getElementById(id).textContent='100%');
+  document.getElementById('vVO').textContent='0';
+  document.getElementById('vHO').textContent='0';
+  document.getElementById('vWI').textContent='55%';
+  document.getElementById('vOp').textContent='88%';
+  showToast('Fit reset');
+}
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200);
+}
+function saveSnap(){
+  const sc=document.getElementById('snapC');
+  sc.width=canvas.width; sc.height=canvas.height;
+  const sx=sc.getContext('2d');
+  sx.save(); sx.scale(-1,1); sx.drawImage(video,-sc.width,0,sc.width,sc.height); sx.restore();
+  sx.drawImage(canvas,0,0);
+  sx.fillStyle='rgba(0,0,0,.55)'; sx.fillRect(0,sc.height-28,sc.width,28);
+  sx.fillStyle='rgba(184,150,90,.9)'; sx.font='italic 13px Georgia,serif';
+  sx.fillText('StyleMirror Pro · Virtual Trial Room',12,sc.height-10);
+  const a=document.createElement('a'); a.download='stylemirror.png'; a.href=sc.toDataURL(); a.click();
+  showToast('Look saved!');
+}
+
+// ═══════════════════════════════════
+// BOOT
+// ═══════════════════════════════════
+window.addEventListener('load', initPose);
+</script>
+</body>
+</html>
